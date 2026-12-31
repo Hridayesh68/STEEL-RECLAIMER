@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 25b40a5eba7966c0b864aa74dd1cc4b9, type: 3}
+  m_Name: PlayerStats
+  m_EditorClassIdentifier: Assembly-CSharp::Echoes.UI.PlayerStatsSO
+  level: 1
+  currentXP: 0
+  xpToNextLevel: 100
+  corePoints: 1
+  scrap: 15
+  coreData: 50
+  chassisIntegrity: 1
+  coreCapacity: 1
+  servoOutput: 1
+  targetingCalibration: 1
+  maxHP: 100
+  currentHP: 65
+  maxBattery: 100
+  currentBattery: 35
+  ammoCount: 24
+  maxMagAmmo: 24
+  fuelBuffTimer: 0
+  fuelDamageMult: 1
+  equippedMeleeId: weapon_steel_sword
+  equippedRangedId: 
+  hasRangedUnlocked: 0

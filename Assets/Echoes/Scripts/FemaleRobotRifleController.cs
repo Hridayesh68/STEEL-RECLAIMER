@@ -1,4 +1,6 @@
+using BigRookGames.Weapons;
 using StarterAssets;
+using System.Collections;
 using UnityEngine;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
@@ -18,6 +20,7 @@ namespace Echoes
         public bool hasRifle;
         public bool isAiming;
         public bool inputBlocked;
+        public float fireCooldown = 0.18f;
 
         [Header("Animation Layering")]
         public float layerBlendSpeed = 10f;
@@ -29,11 +32,15 @@ namespace Echoes
         public Vector3 aimShoulderOffset = new Vector3(0.20f, -0.04f, 0.30f);
         public float foregripDistance = 0.26f;
 
+        public bool IsWeaponDrawn => hasWeaponOwned && (hasRifle || isAiming);
+
         private Animator _animator;
         private ThirdPersonController _tpc;
         private PlayerRPGStats _stats;
+        private GunfireController _gunfire;
         private float _layerWeight;
         private float _aimBlend;
+        private float _nextFireTime;
 
         private static readonly int HashHasRifle = Animator.StringToHash("HasRifle");
         private static readonly int HashIsAiming = Animator.StringToHash("IsAiming");
@@ -46,6 +53,27 @@ namespace Echoes
             _stats = GetComponent<PlayerRPGStats>();
             if (weaponMount != null && !hasWeaponOwned)
                 weaponMount.gameObject.SetActive(false);
+        }
+
+        public static void SilenceWeaponVFX(GameObject weaponGo)
+        {
+            if (weaponGo == null) return;
+            foreach (var gc in weaponGo.GetComponentsInChildren<GunfireController>(true))
+            {
+                gc.autoFire = false;
+                gc.rotate = false;
+            }
+            foreach (var ps in weaponGo.GetComponentsInChildren<ParticleSystem>(true))
+            {
+                var main = ps.main;
+                main.playOnAwake = false;
+                ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            }
+            foreach (var src in weaponGo.GetComponentsInChildren<AudioSource>(true))
+            {
+                src.playOnAwake = false;
+                src.Stop();
+            }
         }
 
         public void EquipWeapon(InventoryItem weaponItem)
@@ -63,11 +91,46 @@ namespace Echoes
             inst.transform.localScale = Vector3.one;
             SetLayerRecursively(inst, 2);
 
+            // Prevent third-party weapon scripts from auto-firing, spinning, or emitting VFX on equip!
+            SilenceWeaponVFX(inst);
+            _gunfire = inst.GetComponentInChildren<GunfireController>(true);
+
             equippedRifle = inst;
             equippedWeaponName = weaponItem.displayName;
             hasWeaponOwned = true;
             hasRifle = true;
             weaponMount.gameObject.SetActive(true);
+        }
+
+        public bool FireSingleShot()
+        {
+            if (!hasWeaponOwned || Time.time < _nextFireTime)
+                return false;
+
+            if (_stats != null && !_stats.ConsumeAmmo(1))
+                return false;
+
+            _nextFireTime = Time.time + fireCooldown;
+            _animator.SetTrigger(HashFire);
+
+            if (_gunfire != null && _gunfire.muzzlePosition != null && _gunfire.muzzlePrefab != null)
+            {
+                _gunfire.FireWeapon();
+                StartCoroutine(CleanupSpawnedMuzzleFlash(_gunfire.muzzlePosition.transform));
+            }
+            return true;
+        }
+
+        private IEnumerator CleanupSpawnedMuzzleFlash(Transform muzzle)
+        {
+            if (muzzle == null) yield break;
+            yield return new WaitForSeconds(0.28f);
+            if (muzzle == null) yield break;
+            for (int i = muzzle.childCount - 1; i >= 0; i--)
+            {
+                var child = muzzle.GetChild(i);
+                if (child != null) Destroy(child.gameObject);
+            }
         }
 
         private void Update()
@@ -87,10 +150,7 @@ namespace Echoes
                 bool firePressed = (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
                                    || (Gamepad.current != null && Gamepad.current.rightTrigger.wasPressedThisFrame);
                 if (firePressed && (hasRifle || isAiming))
-                {
-                    if (_stats == null || _stats.ConsumeAmmo(1))
-                        _animator.SetTrigger(HashFire);
-                }
+                    FireSingleShot();
             }
             else if (!hasWeaponOwned)
             {
@@ -119,7 +179,6 @@ namespace Echoes
             if (!hasWeaponOwned || weaponMount == null || !(hasRifle || isAiming) || _layerWeight < 0.05f)
                 return;
 
-            // Force instant pose when driven in test snapshots
             float w = Mathf.Clamp01(_layerWeight);
             float ab = Mathf.Clamp01(_aimBlend);
 
@@ -129,11 +188,9 @@ namespace Echoes
                 ? rShoulder.position
                 : (uChest != null ? uChest.position + transform.right * 0.16f : transform.position + Vector3.up * 1.38f + transform.right * 0.16f);
 
-            // Always anchor cleanly to actual RightHand/LeftHand heights in Aim_Rifle pose so grip sits IN PALMS!
             var rHand = _animator.GetBoneTransform(HumanBodyBones.RightHand);
             var lHand = _animator.GetBoneTransform(HumanBodyBones.LeftHand);
 
-            // Compute clean forward vector (clamped pitch when aiming)
             Vector3 aimFwd = transform.forward;
             if (ab > 0.01f && Camera.main != null)
             {
@@ -148,12 +205,10 @@ namespace Echoes
             }
             aimFwd.Normalize();
 
-            // Place weaponMount directly in front of her right shoulder/chest so ZERO clipping into body or hair!
             Vector3 localOff = Vector3.Lerp(carryShoulderOffset, aimShoulderOffset, ab);
             Vector3 mountTarget = anchor + transform.right * localOff.x + Vector3.up * localOff.y + transform.forward * localOff.z;
             if (rHand != null && lHand != null)
             {
-                // Snap vertically onto the blended palm line while keeping clean forward clearance ahead of torso
                 Vector3 palmPos = rHand.position + Vector3.up * 0.05f;
                 mountTarget.y = Mathf.Lerp(mountTarget.y, palmPos.y, 0.65f);
             }
@@ -162,7 +217,6 @@ namespace Echoes
             Quaternion carryRot = aimRot * Quaternion.Euler(carryEulerOffset);
             weaponMount.rotation = Quaternion.Slerp(carryRot, aimRot, ab);
 
-            // Two-bone analytical IK on Right Arm (pistol grip) and Left Arm (foregrip)
             Vector3 rGrip = weaponMount.position - weaponMount.up * 0.02f;
             Vector3 lGrip = weaponMount.position + weaponMount.forward * foregripDistance - weaponMount.up * 0.01f;
 
@@ -205,7 +259,6 @@ namespace Echoes
             Vector3 a = root.position;
             Vector3 b = mid.position;
             Vector3 c = tip.position;
-
             float ab = Vector3.Distance(a, b);
             float bc = Vector3.Distance(b, c);
             if (ab < 0.001f || bc < 0.001f) return;
@@ -214,7 +267,6 @@ namespace Echoes
             float dist = Mathf.Clamp(at.magnitude, 0.05f, ab + bc - 0.005f);
             Vector3 dirAT = at.normalized;
 
-            // Cosine rule for bend angle at root
             float cosAngle = Mathf.Clamp((ab * ab + dist * dist - bc * bc) / (2f * ab * dist), -1f, 1f);
             float angle = Mathf.Acos(cosAngle);
 

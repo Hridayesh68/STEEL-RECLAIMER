@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ac7f72461cad854c3889b3d04a69c972, type: 3}
+  m_Name: Item_Nanite_Kit
+  m_EditorClassIdentifier: Assembly-CSharp::Echoes.UI.ItemDataSO
+  id: kit_nanite_repair
+  itemName: Nanite Repair Kit
+  category: 3
+  rarity: 1
+  description: Emergency chassis patch. Restores +45 HP.
+  icon: {fileID: 21300000, guid: da45896f19ea49caeba09bf85ebbdf43, type: 3}
+  weaponPrefab: {fileID: 0}
+  damage: 0
+  attackSpeedLabel: 
+  specialMoveName: 
+  hpRestore: 45
+  batteryRestore: 0
+  xpValue: 0
+  ammoAmount: 0
+  scrapAmount: 0
+  fuelDuration: 0
+  fuelDamageMult: 1.25

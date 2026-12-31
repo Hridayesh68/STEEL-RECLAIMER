@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Echoes.UI;
 using UnityEngine;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
@@ -12,6 +13,7 @@ namespace Echoes
     public class PlayerInventory : MonoBehaviour
     {
         public List<InventoryItem> items = new List<InventoryItem>();
+        public List<ItemDataSO> itemCatalog = new List<ItemDataSO>();
         public string equippedWeaponId;
         public bool inputBlocked;
 
@@ -33,22 +35,32 @@ namespace Echoes
 
             items.Add(new InventoryItem
             {
-                id = "cell_lead_acid",
-                displayName = "Lead-Acid Power Cell",
-                description = "Restores +40 Core Battery power.",
+                id = "cell_lithium_ion",
+                displayName = "Lithium-Ion Cell",
+                description = "Restores +50 Core Battery energy.",
                 category = ItemCategory.BatteryCell,
-                quantity = 2,
-                batteryRestore = 40f
+                quantity = 3,
+                batteryRestore = 50f
+            });
+            items.Add(new InventoryItem
+            {
+                id = "fuel_plasma",
+                displayName = "Plasma Fuel",
+                description = "Overclock +35% DMG boost for 20s.",
+                category = ItemCategory.EnergyFuel,
+                quantity = 1,
+                fuelDuration = 20f,
+                fuelDamageBonus = 1.35f
             });
             items.Add(new InventoryItem
             {
                 id = "fuel_bio_diesel",
-                displayName = "Industrial Bio-Fuel",
-                description = "+25% Weapon & Melee DMG for 20s.",
+                displayName = "Bio-Fuel",
+                description = "+20% Melee & Ranged impact for 25s.",
                 category = ItemCategory.EnergyFuel,
-                quantity = 1,
-                fuelDuration = 20f,
-                fuelDamageBonus = 1.25f
+                quantity = 2,
+                fuelDuration = 25f,
+                fuelDamageBonus = 1.20f
             });
             items.Add(new InventoryItem
             {
@@ -58,6 +70,15 @@ namespace Echoes
                 category = ItemCategory.RepairKit,
                 quantity = 1,
                 hpRestore = 45f
+            });
+            items.Add(new InventoryItem
+            {
+                id = "core_salvage_01",
+                displayName = "Salvage Core",
+                description = "Pre-war AI memory shard. Use for +120 XP.",
+                category = ItemCategory.SalvageCore,
+                quantity = 1,
+                xpValue = 120
             });
         }
 
@@ -94,19 +115,21 @@ namespace Echoes
 
             var existing = items.FirstOrDefault(i => i.id == incoming.id);
             if (existing != null && incoming.category != ItemCategory.Weapon)
-            {
                 existing.quantity += Mathf.Max(1, incoming.quantity);
-            }
             else if (existing == null)
-            {
                 items.Add(incoming.Clone());
-            }
 
             _stats.Notify($"Picked up: {incoming.displayName}");
             if (incoming.category == ItemCategory.Weapon && _rifle != null)
             {
                 equippedWeaponId = incoming.id;
                 _rifle.EquipWeapon(incoming);
+                if (_stats.statsSO != null)
+                {
+                    _stats.statsSO.hasRangedUnlocked = true;
+                    _stats.statsSO.equippedRangedId = incoming.id;
+                    _stats.statsSO.RaiseChanged();
+                }
             }
             OnInventoryChanged?.Invoke();
         }
@@ -123,6 +146,12 @@ namespace Echoes
                     {
                         equippedWeaponId = item.id;
                         _rifle.EquipWeapon(item);
+                        if (_stats.statsSO != null)
+                        {
+                            _stats.statsSO.hasRangedUnlocked = true;
+                            _stats.statsSO.equippedRangedId = item.id;
+                            _stats.statsSO.RaiseChanged();
+                        }
                         _stats.Notify($"Equipped: {item.displayName}");
                         OnInventoryChanged?.Invoke();
                         return true;
@@ -130,7 +159,7 @@ namespace Echoes
                     return false;
 
                 case ItemCategory.BatteryCell:
-                    _stats.RestoreBattery(item.batteryRestore > 0f ? item.batteryRestore : 40f);
+                    _stats.RestoreBattery(item.batteryRestore > 0f ? item.batteryRestore : 50f);
                     break;
                 case ItemCategory.RepairKit:
                     _stats.RestoreHP(item.hpRestore > 0f ? item.hpRestore : 45f);
@@ -140,7 +169,7 @@ namespace Echoes
                         item.fuelDamageBonus > 1f ? item.fuelDamageBonus : 1.25f);
                     break;
                 case ItemCategory.SalvageCore:
-                    _stats.AddXP(item.xpValue > 0 ? item.xpValue : 100);
+                    _stats.AddXP(item.xpValue > 0 ? item.xpValue : 120);
                     break;
                 case ItemCategory.Ammo:
                     _stats.AddAmmo(item.ammoAmount > 0 ? item.ammoAmount : 24);
@@ -165,9 +194,6 @@ namespace Echoes
             return item != null && UseOrEquipItem(item.id);
         }
 
-        public int GetCount(ItemCategory cat)
-        {
-            return items.Where(i => i.category == cat).Sum(i => i.quantity);
-        }
+        public int GetCount(ItemCategory cat) => items.Where(i => i.category == cat).Sum(i => i.quantity);
     }
 }

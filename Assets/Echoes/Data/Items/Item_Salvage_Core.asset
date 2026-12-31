@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ac7f72461cad854c3889b3d04a69c972, type: 3}
+  m_Name: Item_Salvage_Core
+  m_EditorClassIdentifier: Assembly-CSharp::Echoes.UI.ItemDataSO
+  id: core_salvage_01
+  itemName: Salvage Core
+  category: 5
+  rarity: 2
+  description: Encrypted AI memory core. Use to gain +120 XP.
+  icon: {fileID: 21300000, guid: 32239f2345194d0dca306fd38ea0ee4d, type: 3}
+  weaponPrefab: {fileID: 0}
+  damage: 0
+  attackSpeedLabel: 
+  specialMoveName: 
+  hpRestore: 0
+  batteryRestore: 0
+  xpValue: 120
+  ammoAmount: 0
+  scrapAmount: 0
+  fuelDuration: 0
+  fuelDamageMult: 1.25
